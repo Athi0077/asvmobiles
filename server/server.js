@@ -86,8 +86,46 @@ connectDB().then(async () => {
 
 const app = express();
 
-// Enable CORS early
-app.use(cors());
+// Trust Render / Cloudflare reverse proxy headers for accurate client IPs in rate limiting
+app.set('trust proxy', 1);
+
+// Explicit CORS configuration for production custom domain, Vercel previews, and local dev
+const allowedOrigins = [
+  'https://www.asvmobiles.com',
+  'https://asvmobiles.com',
+  'https://asvmobiles.vercel.app',
+  'http://localhost:5173',
+  'http://localhost:3000',
+  'http://127.0.0.1:5173',
+];
+
+if (process.env.CLIENT_URL) {
+  process.env.CLIENT_URL.split(',')
+    .map((origin) => origin.trim().replace(/\/$/, ''))
+    .filter(Boolean)
+    .forEach((origin) => {
+      if (!allowedOrigins.includes(origin)) allowedOrigins.push(origin);
+    });
+}
+
+const vercelPreviewRegex = /^https:\/\/asvmobiles(?:-[a-z0-9-]+)?\.vercel\.app$/i;
+
+const corsOptions = {
+  origin(origin, callback) {
+    if (!origin || allowedOrigins.includes(origin) || vercelPreviewRegex.test(origin)) {
+      return callback(null, true);
+    }
+    return callback(null, false);
+  },
+  credentials: true,
+  methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+  optionsSuccessStatus: 204,
+};
+
+// Enable CORS and preflight handling early
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
 
 // Security Middleware
 app.use(helmet());
@@ -98,6 +136,9 @@ app.use(xss());
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 200, // limit each IP to 200 requests per windowMs
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) => req.method === 'OPTIONS' || req.path === '/health',
   message: 'Too many requests from this IP, please try again after 15 minutes'
 });
 app.use('/api', limiter);
