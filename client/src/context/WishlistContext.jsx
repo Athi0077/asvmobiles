@@ -5,17 +5,18 @@ import { AuthContext } from './AuthContext';
 export const WishlistContext = createContext();
 
 export const WishlistProvider = ({ children }) => {
-  const { user } = useContext(AuthContext);
+  const { user, loading: authLoading } = useContext(AuthContext);
   const [wishlist, setWishlist] = useState([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
+    if (authLoading) return;
     if (user) {
       fetchWishlist();
     } else {
       setWishlist([]);
     }
-  }, [user]);
+  }, [user, authLoading]);
 
   const fetchWishlist = async () => {
     setLoading(true);

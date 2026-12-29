@@ -1,4 +1,5 @@
 import { createContext, useState, useEffect } from 'react';
+import toast from 'react-hot-toast';
 import { login as loginService, register as registerService, logout as logoutService, getAuthMe } from '../services/authService';
 
 export const AuthContext = createContext();
@@ -49,7 +50,11 @@ export const AuthProvider = ({ children }) => {
       setLoading(false);
       return data;
     } catch (err) {
-      setError(err.response?.data?.message || 'Login failed');
+      const message =
+        err.response?.data?.message ||
+        (err.response ? 'Login failed' : 'Unable to reach server. Please try again in a moment.');
+      setError(message);
+      toast.error(message);
       setLoading(false);
       return null;
     }
@@ -64,7 +69,11 @@ export const AuthProvider = ({ children }) => {
       setLoading(false);
       return data;
     } catch (err) {
-      setError(err.response?.data?.message || 'Registration failed');
+      const message =
+        err.response?.data?.message ||
+        (err.response ? 'Registration failed' : 'Unable to reach server. Please try again in a moment.');
+      setError(message);
+      toast.error(message);
       setLoading(false);
       return null;
     }
@@ -76,7 +85,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, error, login, register, logout, setUser }}>
+    <AuthContext.Provider value={{ user, loading, error, setError, login, register, logout, setUser }}>
       {children}
     </AuthContext.Provider>
   );

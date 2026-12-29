@@ -1,4 +1,4 @@
-import React, { useState, useContext } from 'react';
+import React, { useState, useContext, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import Input from '../components/Input';
@@ -17,27 +17,42 @@ const RegisterPage = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   
-  const { register } = useContext(AuthContext);
+  const { register, error, setError } = useContext(AuthContext);
   const navigate = useNavigate();
   const location = useLocation();
 
   const redirect = location.search ? new URLSearchParams(location.search).get('redirect') : '/';
 
+  useEffect(() => {
+    setError(null);
+    return () => setError(null);
+  }, [setError]);
+
   const handleChange = (e) => {
+    if (error) setError(null);
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setIsSubmitting(true);
+    setError(null);
     
     if (formData.password !== formData.confirmPassword) {
-      toast.error('Passwords do not match');
+      const msg = 'Passwords do not match';
+      setError(msg);
+      toast.error(msg);
       setIsSubmitting(false);
       return;
     }
 
-    const success = await register(formData);
+    const { name, email, phone, password } = formData;
+    const success = await register({
+      name: name.trim(),
+      email: email.trim().toLowerCase(),
+      phone: phone.trim(),
+      password,
+    });
     if (success) {
       toast.success('Account created successfully');
       navigate(redirect);
@@ -49,6 +64,12 @@ const RegisterPage = () => {
     <div>
       <h2 className="text-3xl font-black text-gray-900 mb-2">Create an Account</h2>
       <p className="text-gray-500 mb-8">Join us to start shopping.</p>
+
+      {error && (
+        <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+          {error}
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <Input

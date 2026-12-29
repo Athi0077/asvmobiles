@@ -10,13 +10,30 @@ const generateToken = (id) => {
   });
 };
 
+const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const findUserByEmail = (rawEmail) => {
+  const normalized = (rawEmail || '').trim();
+  if (!normalized) return Promise.resolve(null);
+  return User.findOne({
+    email: { $regex: new RegExp(`^${escapeRegex(normalized)}$`, 'i') },
+  });
+};
+
 // @desc    Auth user & get token
 // @route   POST /api/users/login
 // @access  Public
 export const authUser = async (req, res, next) => {
   try {
     const { email, password } = req.body;
-    const user = await User.findOne({ email });
+    const normalizedEmail = (email || '').trim().toLowerCase();
+
+    if (!normalizedEmail || !password) {
+      res.status(400);
+      throw new Error('Please provide both email and password');
+    }
+
+    const user = await findUserByEmail(normalizedEmail);
 
     if (user && (await user.matchPassword(password))) {
       res.json({
@@ -40,13 +57,26 @@ export const authUser = async (req, res, next) => {
 // @access  Public
 export const registerUser = async (req, res, next) => {
   try {
-    const { name, email, password, phone } = req.body;
+    const name = (req.body.name || '').trim();
+    const email = (req.body.email || '').trim().toLowerCase();
+    const phone = typeof req.body.phone === 'string' ? req.body.phone.trim() : '';
+    const { password } = req.body;
 
-    const userExists = await User.findOne({ email });
+    if (!name || !email || !password) {
+      res.status(400);
+      throw new Error('Please fill in name, email, and password');
+    }
+
+    if (password.length < 6) {
+      res.status(400);
+      throw new Error('Password must be at least 6 characters long');
+    }
+
+    const userExists = await findUserByEmail(email);
 
     if (userExists) {
       res.status(400);
-      throw new Error('User already exists');
+      throw new Error('An account with this email already exists. Please sign in instead.');
     }
 
     const user = await User.create({
@@ -69,6 +99,13 @@ export const registerUser = async (req, res, next) => {
       throw new Error('Invalid user data');
     }
   } catch (error) {
+    if (error.code === 11000) {
+      res.status(400);
+      return next(new Error('An account with this email already exists. Please sign in instead.'));
+    }
+    if (error.name === 'ValidationError') {
+      res.status(400);
+    }
     next(error);
   }
 };
